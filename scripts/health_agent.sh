@@ -7,6 +7,7 @@ CONF_TEMPLATE="/etc/nginx/templates/nginx.conf.template"
 CONF_FINAL="/etc/nginx/nginx.conf"
 STATE_FILE="/tmp/active_pool.state"
 
+
 ACTIVE="${ACTIVE_POOL:-blue}"
 echo "$ACTIVE" > "$STATE_FILE"
 

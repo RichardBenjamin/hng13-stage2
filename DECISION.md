@@ -1,93 +1,100 @@
-# DECISION.md
+DECISION.md
+Overview
 
-## 🧠 Overview
-Here's my reasoning and design choices behind my Stage 2 DevOps task: Automated Blue/Green setup using Nginx upstreams for seamless traffic switching and health-based failover.
+This document outlines the reasoning and design decisions behind the Stage 2 DevOps task: implementing an automated Blue/Green deployment setup using Nginx upstreams for seamless traffic switching and health-based failover.
 
----
+Key Design Decisions
+1. Use of Docker Compose
 
-## ⚙️ Key Design Decisions
+Docker Compose was chosen to orchestrate the Nginx, Blue, and Green containers due to the following benefits:
 
-### 1. **Using Docker Compose**
-Using Docker Compose to orchestrate Nginx, Blue, and Green containers because it provides:
-- Simple YAML-based orchestration
-- Easy environment variable injection via `.env`
-- Portable setup that works identically in CI and locally
+Simple YAML-based configuration
 
----
+Convenient environment variable injection via the .env file
 
-### 2. **Blue/Green Architecture**
-- **Blue** is the active service.
-- **Green** is the standby (backup) service.
-- Nginx routes traffic to Blue by default.
-- On failure, Nginx automatically retries and routes to Green (as the backup).
+A portable setup that functions identically in both CI and local environments
 
-This ensures *zero downtime* during application failure or deployment rollout.
+2. Blue/Green Architecture
 
----
+Blue serves as the active service.
 
-### 3. **Dynamic Failover Agent (`health_agent.sh`)**
-This health monitoring script runs **inside the Nginx container** as part of the same service process in Docker Compose, avoiding the need for a separate sidecar container.
+Green acts as the standby (backup) service.
 
-It performs the following actions:
-- Continuously checks the /healthz endpoint of both Blue and Green services.
-- Detects when the active app (Blue) becomes unhealthy (timeout or non-200 response).
-- Automatically updates the Nginx upstream target using `envsubst` and reloads Nginx (`nginx -s reload`).
-- Validates the new configuration with `nginx -t` before applying changes.
+By default, Nginx routes traffic to the Blue service.
 
-Once Blue recovers, the script switches traffic back seamlessly.
+In the event of a failure, Nginx automatically retries and routes traffic to the Green service.
 
-This design eliminates the need for external orchestrators like Kubernetes or HAProxy while still achieving near-real-time, zero-downtime failover using only lightweight Docker and shell scripting.
+This configuration ensures zero downtime during application failures or deployment rollouts.
 
----
+3. Dynamic Failover Agent (health_agent.sh)
 
-### 4. **Nginx Configuration Templating**
-`envsubst` was used to dynamically render the Nginx configuration template:
-- Keeps `nginx.conf.template` generic
-- Automatically adjusts based on `$ACTIVE_POOL` and `$RELEASE_ID`
-- Prevents manual config editing
+A custom health monitoring script (health_agent.sh) runs within the Nginx container as part of the same service process, removing the need for an additional sidecar container.
 
----
+The script performs the following tasks:
 
-### 5. **Environment Parameterization**
-All variables (images, release IDs, ports, and active pool) are in `.env`:
-- CI can inject values easily
-- Same Compose file works for both local and automated environments
+Continuously checks the /healthz endpoints of both Blue and Green services.
 
----
+Detects when the active (Blue) service becomes unhealthy (due to timeout or a non-200 response).
 
-### 6. **Why No Third-Party Tools**
-- Simplicity and transparency were key requirements for this task, so tools like Consul, HAProxy, or Traefik were intentionally avoided.
-- Task constraints prohibit service meshes or Kubernetes
+Automatically updates the Nginx upstream target using envsubst and reloads Nginx (nginx -s reload).
 
----
+Validates new configurations with nginx -t before applying changes.
 
-## 🔍 Trade-offs Considered
-- This workflow was built with simplicity over full automation (manual toggle still possible)
-- Nginx reloads instead of hot-swap upstreams (acceptable for small setup)
-- Health checks every 5 seconds for balance between responsiveness and stability
+Once the Blue service recovers, traffic is seamlessly switched back.
 
----
+This approach removes dependency on external orchestrators such as Kubernetes or HAProxy while maintaining near real-time, zero-downtime failover using lightweight Docker and shell scripting.
 
-## ✅ Outcome
-This setup achieves:
-- Fully working Blue/Green deployment
-- Zero-failure automatic failover
-- Clean CI-ready design
-- Easy manual override if needed
+4. Nginx Configuration Templating
 
----
+The envsubst utility is used to dynamically render the Nginx configuration template, providing the following benefits:
 
-## 🧰 Future Improvements
-- Add Prometheus exporter for health metrics
-- Use Lua or Nginx Plus for smoother live upstream rebalancing
-- Containerize `health_agent.sh` as a separate lightweight sidecar
+Maintains a generic nginx.conf.template
 
----
+Automatically adapts based on $ACTIVE_POOL and $RELEASE_ID variables
 
-## 🏁 Summary
-This Blue/Green deployment demonstrates a lightweight, Docker-native failover solution using Nginx and shell scripting. It balances reliability and simplicity, aligning perfectly with DevOps best practices for CI-ready environments.
+Eliminates manual configuration edits
 
----
+5. Environment Parameterization
 
-## Author: Faith Omobude
-`DevOps Intern - HNG13`
+All configuration variables (images, release IDs, ports, and active pool identifiers) are defined in the .env file, enabling:
+
+Seamless CI integration through variable injection
+
+A unified Compose configuration for both local and automated environments
+
+6. Exclusion of Third-Party Tools
+
+External tools such as Consul, HAProxy, or Traefik were deliberately excluded to maintain simplicity and transparency.
+Additionally, the task constraints disallow the use of service meshes or Kubernetes.
+
+Trade-offs Considered
+
+The solution prioritizes simplicity over full automation (manual toggling remains possible).
+
+Nginx reloads are used instead of live upstream swaps, which is acceptable for a small-scale setup.
+
+Health checks are performed every five seconds to balance responsiveness with stability.
+
+Outcome
+
+The final setup delivers:
+
+A functional Blue/Green deployment
+
+Automated failover with zero downtime
+
+A CI-ready, clean, and maintainable design
+
+Optional manual override capability
+
+Future Improvements
+
+Integration of a Prometheus exporter for health metrics
+
+Utilization of Lua scripts or Nginx Plus for smoother live upstream rebalancing
+
+Containerization of health_agent.sh as a lightweight sidecar service
+
+Summary
+
+This Blue/Green deployment demonstrates a lightweight, Docker-native failover architecture using Nginx and shell scripting. It effectively balances reliability, simplicity, and portability, adhering to DevOps best practices for CI-ready environments.
